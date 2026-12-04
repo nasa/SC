@@ -50,3 +50,13 @@ foreach(SRCFILE ${APP_SRC_FILES})
     add_cfe_coverage_dependency(sc "${UNIT_NAME}" sc_internal)
 
 endforeach()
+
+# Exercise RTS reloads with the real loading and RTS control functions.
+add_cfe_coverage_test(sc
+    UNIT_NAME rts_reload
+    TESTCASE_SOURCES "${PROJECT_SOURCE_DIR}/unit-test/sc_rts_reload_tests.c"
+    SUBJECT_SOURCES
+        "${CFS_SC_SOURCE_DIR}/fsw/src/sc_loads.c"
+        "${CFS_SC_SOURCE_DIR}/fsw/src/sc_rtsrq.c"
+)
+add_cfe_coverage_dependency(sc rts_reload sc_internal)

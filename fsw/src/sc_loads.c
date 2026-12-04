@@ -33,6 +33,7 @@
 #include "sc_app.h"
 #include "sc_loads.h"
 #include "sc_atsrq.h"
+#include "sc_rtsrq.h"
 #include "sc_utils.h"
 #include "sc_events.h"
 #include <string.h>
@@ -390,6 +391,9 @@ void SC_LoadRts(SC_RtsIndex_t RtsIndex)
     /* validate RTS array index */
     if (SC_RtsIndexIsValid(RtsIndex))
     {
+        /* Stop an executing RTS before resetting its status. */
+        SC_KillRts(RtsIndex);
+
         /* Clear out the RTS info table */
         RtsInfoPtr = SC_GetRtsInfoObject(RtsIndex);
 
