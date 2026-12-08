@@ -40,19 +40,19 @@
 -->
 
       <IntegerDataType name="RtsNum">
-         <IntegerDataEncoding sizeInBits="16" encoding="unsigned" />
+         <IntegerDataEncoding sizeInBits="16" encoding="unsigned"  byteOrder="${CFE_MISSION/DATA_BYTE_ORDER}" />
       </IntegerDataType>
       <IntegerDataType name="AtsNum">
-         <IntegerDataEncoding sizeInBits="16" encoding="unsigned" />
+         <IntegerDataEncoding sizeInBits="16" encoding="unsigned"  byteOrder="${CFE_MISSION/DATA_BYTE_ORDER}" />
       </IntegerDataType>
       <IntegerDataType name="CommandNum">
-         <IntegerDataEncoding sizeInBits="16" encoding="unsigned" />
+         <IntegerDataEncoding sizeInBits="16" encoding="unsigned"  byteOrder="${CFE_MISSION/DATA_BYTE_ORDER}" />
       </IntegerDataType>
       <IntegerDataType name="EntryOffset">
-         <IntegerDataEncoding sizeInBits="16" encoding="unsigned" />
+         <IntegerDataEncoding sizeInBits="16" encoding="unsigned"  byteOrder="${CFE_MISSION/DATA_BYTE_ORDER}" />
       </IntegerDataType>
       <IntegerDataType name="SeqIndex">
-         <IntegerDataEncoding sizeInBits="16" encoding="unsigned" />
+         <IntegerDataEncoding sizeInBits="16" encoding="unsigned"  byteOrder="${CFE_MISSION/DATA_BYTE_ORDER}" />
       </IntegerDataType>
 
       <EnumeratedDataType name="Status" shortDescription="ATS/RTS Cmd Status">
@@ -357,11 +357,11 @@
 
       <!-- TABLE DEFINITIONS -->
       <IntegerDataType name="AbsTimeTag" shortDescription="#SC_AbsTimeTag_t">
-        <IntegerDataEncoding sizeInBits="32" encoding="unsigned" />
+        <IntegerDataEncoding sizeInBits="32" encoding="unsigned"  byteOrder="${CFE_MISSION/DATA_BYTE_ORDER}" />
       </IntegerDataType>
 
       <IntegerDataType name="RelTimeTag" shortDescription="#SC_RelTimeTag_t">
-        <IntegerDataEncoding sizeInBits="32" encoding="unsigned" />
+        <IntegerDataEncoding sizeInBits="32" encoding="unsigned"  byteOrder="${CFE_MISSION/DATA_BYTE_ORDER}" />
       </IntegerDataType>
 
 
@@ -382,7 +382,7 @@
       </ContainerDataType>
 
       <IntegerDataType name="RelWakeupCount">
-         <IntegerDataEncoding sizeInBits="32" encoding="unsigned" />
+         <IntegerDataEncoding sizeInBits="32" encoding="unsigned"  byteOrder="${CFE_MISSION/DATA_BYTE_ORDER}" />
       </IntegerDataType>
 
       <ContainerDataType name="RtsEntryHeader" shortDescription="RTS Entry">
