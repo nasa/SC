@@ -751,6 +751,27 @@ void SC_LoadRts_Test_Nominal(void)
     UtAssert_STUB_COUNT(CFE_EVS_SendEvent, 0);
 }
 
+static void UT_SC_CheckRtsStopStatus(void *UserObj, UT_EntryKey_t FuncKey, const UT_StubContext_t *Context)
+{
+    SC_RtsIndex_t RtsIndex = UT_Hook_GetArgValueByName(Context, "RtsIndex", SC_RtsIndex_t);
+
+    UtAssert_UINT32_EQ(SC_GetRtsInfoObject(RtsIndex)->RtsStatus, SC_Status_EXECUTING);
+}
+
+void SC_LoadRts_Test_ReloadExecuting(void)
+{
+    SC_RtsIndex_t      RtsIndex   = SC_RTS_IDX_C(0);
+    SC_RtsInfoEntry_t *RtsInfoPtr = SC_GetRtsInfoObject(RtsIndex);
+
+    RtsInfoPtr->RtsStatus = SC_Status_EXECUTING;
+    UT_SetHandlerFunction(UT_KEY(SC_KillRts), UT_SC_CheckRtsStopStatus, NULL);
+
+    UtAssert_VOIDCALL(SC_LoadRts(RtsIndex));
+
+    UtAssert_STUB_COUNT(SC_KillRts, 1);
+    UtAssert_UINT32_EQ(RtsInfoPtr->RtsStatus, SC_Status_LOADED);
+}
+
 void SC_LoadRts_Test_InvalidIndex(void)
 {
     SC_RtsIndex_t RtsIndex = SC_RTS_IDX_C(SC_NUMBER_OF_RTS);
@@ -1524,6 +1545,10 @@ void UtTest_Setup(void)
     UtTest_Add(SC_ValidateRts_Test, UT_SC_Loads_Test_Setup, SC_Test_TearDown, "SC_ValidateRts_Test");
     UtTest_Add(SC_ValidateRts_Test_ParseRts, UT_SC_Loads_Test_Setup, SC_Test_TearDown, "SC_ValidateRts_Test_ParseRts");
     UtTest_Add(SC_LoadRts_Test_Nominal, UT_SC_Loads_Test_Setup, SC_Test_TearDown, "SC_LoadRts_Test_Nominal");
+    UtTest_Add(SC_LoadRts_Test_ReloadExecuting,
+               UT_SC_Loads_Test_Setup,
+               SC_Test_TearDown,
+               "SC_LoadRts_Test_ReloadExecuting");
     UtTest_Add(SC_LoadRts_Test_InvalidIndex, UT_SC_Loads_Test_Setup, SC_Test_TearDown, "SC_LoadRts_Test_InvalidIndex");
     UtTest_Add(SC_ParseRts_Test_EndOfFile, UT_SC_Loads_Test_Setup, SC_Test_TearDown, "SC_ParseRts_Test_EndOfFile");
     UtTest_Add(SC_ParseRts_Test_InvalidMsgId,
