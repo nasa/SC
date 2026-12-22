@@ -111,9 +111,10 @@
         </DimensionList>
       </ArrayDataType>
 
-      <ArrayDataType name="RtsStatusBits" dataTypeRef="BASE_TYPES/StatusBit">
+      <ArrayDataType name="RtsStatusBits" dataTypeRef="BASE_TYPES/uint8"
+                     shortDescription="Each byte holds eight RTSs. Bit 0 of the first byte represents RTS 1.">
         <DimensionList>
-          <Dimension size="${SC/NUMBER_OF_RTS}" />
+          <Dimension size="(${SC/NUMBER_OF_RTS} + 7) / 8" />
         </DimensionList>
       </ArrayDataType>
 
@@ -124,7 +125,7 @@
           <Entry type="AtsCont" name="ContinueAtsOnFailureFlag" shortDescription="Continue ATS execution on failure flag" />
           <Entry type="BASE_TYPES/uint8" name="CmdErrCtr" shortDescription="Counts Request Errors" />
           <Entry type="BASE_TYPES/uint8" name="CmdCtr" shortDescription="Counts Ground Requests" />
-          <Entry type="BASE_TYPES/uint8" name="Padding8" shortDescription="Structure padding" />
+          <Entry type="BASE_TYPES/uint8" name="Padding1" shortDescription="Structure padding" />
           <Entry type="BASE_TYPES/uint16" name="SwitchPendFlag" shortDescription="Switch pending flag: 0 = NO, 1 = YES" />
           <Entry type="BASE_TYPES/uint16" name="NumRtsActive" shortDescription="Number of RTSs currently active" />
           <Entry type="RtsNum" name="RtsNum" shortDescription="Next RTS number" />
@@ -146,24 +147,9 @@
           <Entry name="AtpFreeBytes" type="AtpFreeBytes"  shortDescription="Free Bytes in each ATS" />
           <Entry type="BASE_TYPES/uint32" name="NextRtsWakeupCnt" shortDescription="Next RTS Command Absolute Wakeup Count" />
           <Entry type="BASE_TYPES/uint32" name="NextAtsTime" shortDescription="Next ATS Command Time (seconds)" />
-          <Entry name="RtsExecutingStatusBits" type="RtsStatusBits"  shortDescription="RTS disabled status bit map">
-            <LongDescription>
-             Each entry represents 8 RTS numbers.  Note: array
-             Note: array index numbers and bit numbers use base zero indexing, but RTS numbers use base one indexing.
-             Thus, the LSB (bit zero) of uint8 array index zero represents RTS number 1, and bit one of uint8
-             array index zero represents RTS number 2, etc.  If an RTS is ENABLED, then the corresponding bit is zero.
-             If an RTS is DISABLED, then the corresponding bit is one.
-            </LongDescription>
-          </Entry>
-          <Entry name="RtsDisabledStatusBits" type="RtsStatusBits"  shortDescription="RTS executing status bit map">
-            <LongDescription>
-             Each entry represents 8 RTS numbers.  Note: array
-             index numbers and bit numbers use base zero indexing, but RTS numbers use base one indexing.  Thus,
-             the LSB (bit zero) of uint8 array index zero represents RTS number 1, and bit one of uint8 array
-             index zero represents RTS number 2, etc.  If an RTS is IDLE, then the corresponding bit is zero.
-             If an RTS is EXECUTING, then the corresponding bit is one.
-            </LongDescription>
-          </Entry>
+          <Entry name="RtsExecutingStatusBits" type="RtsStatusBits" shortDescription="Each set bit identifies an executing RTS." />
+          <Entry name="RtsDisabledStatusBits" type="RtsStatusBits" shortDescription="Each set bit identifies a disabled RTS." />
+          <Entry name="Padding2" type="BASE_TYPES/uint16" shortDescription="Structure padding" />
         </EntryList>
       </ContainerDataType>
 

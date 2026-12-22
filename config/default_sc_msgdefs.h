@@ -176,16 +176,16 @@ typedef struct
     uint32      NextAtsTime;                    /**< \brief Next ATS Command Time (seconds) */
 
     uint8 RtsExecutingStatusBits[(SC_NUMBER_OF_RTS + 7) / 8];
-    /**< \brief RTS executing status bit map where each uint16 represents 16 RTS numbers.  Note: array
+    /**< \brief RTS executing status bit map where each uint8 represents 8 RTS numbers.  Note: array
      index numbers and bit numbers use base zero indexing, but RTS numbers use base one indexing.  Thus,
-     the LSB (bit zero) of uint16 array index zero represents RTS number 1, and bit one of uint16 array
+     the LSB (bit zero) of uint8 array index zero represents RTS number 1, and bit one of uint8 array
      index zero represents RTS number 2, etc.  If an RTS is IDLE, then the corresponding bit is zero.
      If an RTS is EXECUTING, then the corresponding bit is one. */
 
     uint8 RtsDisabledStatusBits[(SC_NUMBER_OF_RTS + 7) / 8];
-    /**< \brief RTS disabled status bit map where each uint16 represents 16 RTS numbers.  Note: array
+    /**< \brief RTS disabled status bit map where each uint8 represents 8 RTS numbers.  Note: array
      index numbers and bit numbers use base zero indexing, but RTS numbers use base one indexing.  Thus,
-     the LSB (bit zero) of uint16 array index zero represents RTS number 1, and bit one of uint16 array
+     the LSB (bit zero) of uint8 array index zero represents RTS number 1, and bit one of uint8 array
      index zero represents RTS number 2, etc.  If an RTS is ENABLED, then the corresponding bit is zero.
      If an RTS is DISABLED, then the corresponding bit is one. */
 
