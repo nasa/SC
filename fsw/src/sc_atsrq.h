@@ -48,6 +48,20 @@
 bool SC_BeginAts(SC_AtsIndex_t AtsIndex, uint16 TimeOffset);
 
 /**
+ * \brief Resumes the executing ATS after commands were appended to it
+ *
+ *  \par Description
+ *         This function points the ATP at the first command, in time order,
+ *         that is still waiting to be sent. Unlike #SC_BeginAts it does not
+ *         skip commands that are past due, and it leaves the status of every
+ *         command alone. The ATS is stopped if no command is waiting.
+ *
+ *  \par Assumptions, External Events, and Notes:
+ *        An ATS is executing and its time index table was just rebuilt
+ */
+void SC_ResumeAts(void);
+
+/**
  * \brief  Start an ATS Command
  *
  *  \par Description

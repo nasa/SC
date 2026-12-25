@@ -287,6 +287,67 @@ bool SC_BeginAts(SC_AtsIndex_t AtsIndex, uint16 TimeOffset)
 
 /* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 /*                                                                 */
+/* Function for resuming the running ATS after an append           */
+/*                                                                 */
+/* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
+void SC_ResumeAts(void)
+{
+    SC_AtsEntryHeader_t          *Entry;        /* ATS table entry pointer */
+    SC_AtsCmdEntryOffsetRecord_t *CmdOffsetRec; /* ATS entry location in table */
+    SC_AtsIndex_t                 AtsIndex;     /* index of the ATS that is running */
+    SC_SeqIndex_t                 TimeIndex;    /* the current time buffer index */
+    SC_CommandIndex_t             CmdIndex;     /* ATS command index */
+    SC_AtsInfoTable_t            *AtsInfoPtr;
+
+    AtsIndex   = SC_AtsNumToIndex(SC_OperData.AtsCtrlBlckAddr->CurrAtsNum);
+    AtsInfoPtr = SC_GetAtsInfoObject(AtsIndex);
+
+    /*
+     ** Loop through the commands in time order until one is found that
+     ** is still waiting to be sent. It may already be due, because the
+     ** number of commands sent per wakeup is limited
+     */
+    TimeIndex = SC_SEQUENCE_IDX_FIRST; /* pointer into the time index table */
+    CmdIndex  = SC_COMMAND_IDX_C(0);   /* updated in loop */
+
+    while (SC_IDX_WITHIN_LIMIT(TimeIndex, AtsInfoPtr->NumberOfCommands))
+    {
+        CmdIndex = SC_CommandNumToIndex(SC_GetAtsCommandNumAtSeq(AtsIndex, TimeIndex)->CmdNum);
+        if (SC_AtsCommandIndexIsValid(CmdIndex)
+            && SC_GetAtsStatusEntryForCommand(AtsIndex, CmdIndex)->Status == SC_Status_LOADED)
+        {
+            break;
+        }
+
+        SC_IDX_INCREMENT(TimeIndex);
+    }
+
+    if (!SC_IDX_WITHIN_LIMIT(TimeIndex, AtsInfoPtr->NumberOfCommands))
+    {
+        /* the append replaced every waiting command with one that is past due */
+        CFE_EVS_SendEvent(SC_ATS_SKP_ALL_ERR_EID,
+                          CFE_EVS_EventType_ERROR,
+                          "All ATS commands were skipped, ATS stopped");
+
+        /* stop the ats */
+        SC_KillAts();
+    }
+    else
+    {
+        /*
+         ** Point the ATP at this command
+         */
+        CmdOffsetRec = SC_GetAtsEntryOffsetForCmd(AtsIndex, CmdIndex);
+        Entry        = &SC_GetAtsEntryAtOffset(AtsIndex, CmdOffsetRec->Offset)->Header;
+
+        SC_OperData.AtsCtrlBlckAddr->CmdNumber    = SC_CommandIndexToNum(CmdIndex);
+        SC_OperData.AtsCtrlBlckAddr->TimeIndexPtr = TimeIndex;
+        SC_AppData.NextCmdTime[SC_Process_ATP]    = SC_GetAtsEntryTime(Entry);
+    }
+}
+
+/* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
+/*                                                                 */
 /*  Function for stopping the running ATS  & clearing data         */
 /*                                                                 */
 /* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */

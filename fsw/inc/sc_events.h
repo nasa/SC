@@ -277,7 +277,8 @@
  *
  *  \par Cause:
  *  This event message is issued when an ATS is started, and some of the
- *  times for commands in the ATS exist in the past.
+ *  times for commands in the ATS exist in the past. It is also issued when
+ *  some of the commands appended to an executing ATS have times in the past.
  */
 #define SC_ATS_ERR_SKP_DBG_EID 30
 

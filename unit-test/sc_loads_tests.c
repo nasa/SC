@@ -75,6 +75,23 @@ void UT_SC_SetMsgId(CFE_SB_MsgId_t MsgId)
     UT_SetHandlerFunction(UT_KEY(CFE_MSG_GetMsgId), UT_SC_CmdTableMidHandler, &TestCaseMsgId);
 }
 
+void UT_SC_EntryTimeHandler(void *UserObj, UT_EntryKey_t FuncKey, const UT_StubContext_t *Context)
+{
+    SC_AtsEntryHeader_t *Entry = UT_Hook_GetArgValueByName(Context, "Entry", SC_AtsEntryHeader_t *);
+    SC_AbsTimeTag_t      Time  = Entry->TimeTag_LS;
+
+    UT_Stub_SetReturnValue(FuncKey, Time);
+}
+
+void UT_SC_CompareTimeHandler(void *UserObj, UT_EntryKey_t FuncKey, const UT_StubContext_t *Context)
+{
+    SC_AbsTimeTag_t AbsTime1 = UT_Hook_GetArgValueByName(Context, "AbsTime1", SC_AbsTimeTag_t);
+    SC_AbsTimeTag_t AbsTime2 = UT_Hook_GetArgValueByName(Context, "AbsTime2", SC_AbsTimeTag_t);
+    bool            Result   = (AbsTime1 > AbsTime2);
+
+    UT_Stub_SetReturnValue(FuncKey, Result);
+}
+
 void UT_SC_Loads_Test_Setup(void)
 {
     SC_Test_Setup();
@@ -1086,13 +1103,11 @@ void SC_ProcessAppend_Test(void)
     SC_OperData.AtsCtrlBlckAddr->AtpState   = SC_Status_EXECUTING;
     SC_OperData.AtsCtrlBlckAddr->CurrAtsNum = SC_AtsIndexToNum(AtsIndex);
 
-    /* restart ATS */
-    UT_SetDeferredRetcode(UT_KEY(SC_BeginAts), 1, true);
-
     /* Execute the function being tested */
     SC_ProcessAppend(AtsIndex);
 
     /* Verify results */
+    UtAssert_STUB_COUNT(SC_ResumeAts, 1);
     UtAssert_UINT32_EQ(AtsInfoPtr->AtsSize, 1);
     UtAssert_UINT32_EQ(AtsInfoPtr->NumberOfCommands, 1);
     SC_Assert_IDX_EQ(CmdOffsetRec->Offset, SC_ENTRY_OFFSET_FIRST);
@@ -1167,6 +1182,7 @@ void SC_ProcessAppend_Test_NotExecuting(void)
     SC_ProcessAppend(AtsIndex);
 
     /* Verify results */
+    UtAssert_STUB_COUNT(SC_ResumeAts, 0);
     UtAssert_UINT32_EQ(AtsInfoPtr->AtsSize, 1);
     UtAssert_UINT32_EQ(AtsInfoPtr->NumberOfCommands, 1);
     SC_Assert_IDX_EQ(CmdOffsetRec->Offset, SC_ENTRY_OFFSET_FIRST);
@@ -1204,6 +1220,7 @@ void SC_ProcessAppend_Test_IdMismatch(void)
     SC_ProcessAppend(AtsIndex);
 
     /* Verify results */
+    UtAssert_STUB_COUNT(SC_ResumeAts, 0);
     UtAssert_UINT32_EQ(AtsInfoPtr->AtsSize, 1);
     UtAssert_UINT32_EQ(AtsInfoPtr->NumberOfCommands, 1);
     SC_Assert_IDX_EQ(CmdOffsetRec->Offset, SC_ENTRY_OFFSET_FIRST);
@@ -1248,6 +1265,61 @@ void SC_ProcessAppend_Test_AtsNum(void)
     SC_Assert_CmdStatus(SC_OperData.AtsCtrlBlckAddr->AtpState, SC_Status_EXECUTING);
 
     UtAssert_STUB_COUNT(CFE_EVS_SendEvent, 0);
+}
+
+void SC_ProcessAppend_Test_RunningAts(void)
+{
+    SC_AtsIndex_t AtsIndex = SC_ATS_IDX_C(0);
+    void         *TailPtr;
+
+    UT_SetHandlerFunction(UT_KEY(SC_GetAtsEntryTime), UT_SC_EntryTimeHandler, NULL);
+    UT_SetHandlerFunction(UT_KEY(SC_CompareAbsTime), UT_SC_CompareTimeHandler, NULL);
+
+    /* Three commands with the same time, all loaded */
+    TailPtr = UT_SC_GetAtsTable(AtsIndex);
+
+    UT_SC_AppendSingleAtsEntry(&TailPtr, 1, UT_SC_NOMINAL_CMD_SIZE)->TimeTag_LS = 1000;
+    UT_SC_AppendSingleAtsEntry(&TailPtr, 2, UT_SC_NOMINAL_CMD_SIZE)->TimeTag_LS = 1000;
+    UT_SC_AppendSingleAtsEntry(&TailPtr, 3, UT_SC_NOMINAL_CMD_SIZE)->TimeTag_LS = 1000;
+    SC_LoadAts(AtsIndex);
+
+    /* The first one was sent, and the ATS is now running late with the other two */
+    SC_GetAtsStatusEntryForCommand(AtsIndex, SC_COMMAND_IDX_C(0))->Status = SC_Status_EXECUTED;
+
+    SC_AppData.CurrentTime                  = 1002;
+    SC_AppData.NextCmdTime[SC_Process_ATP]  = 1000;
+    SC_OperData.AtsCtrlBlckAddr->AtpState   = SC_Status_EXECUTING;
+    SC_OperData.AtsCtrlBlckAddr->CurrAtsNum = SC_AtsIndexToNum(AtsIndex);
+
+    /* Append a command that is too old, one the ATS has not reached yet, and one for later */
+    TailPtr = UT_SC_GetAppendTable();
+
+    UT_SC_AppendSingleAtsEntry(&TailPtr, 4, UT_SC_NOMINAL_CMD_SIZE)->TimeTag_LS = 999;
+    UT_SC_AppendSingleAtsEntry(&TailPtr, 5, UT_SC_NOMINAL_CMD_SIZE)->TimeTag_LS = 1001;
+    UT_SC_AppendSingleAtsEntry(&TailPtr, 6, UT_SC_NOMINAL_CMD_SIZE)->TimeTag_LS = 1010;
+
+    SC_OperData.HkPacket.Payload.AppendEntryCount = 3;
+    SC_AppData.AppendWordCount = 3 * UT_SC_GetEntryWordCount(SC_ATS_HEADER_SIZE, UT_SC_NOMINAL_CMD_SIZE);
+
+    /* Execute the function being tested */
+    UtAssert_VOIDCALL(SC_ProcessAppend(AtsIndex));
+
+    /* Verify results */
+    UtAssert_UINT32_EQ(SC_GetAtsInfoObject(AtsIndex)->NumberOfCommands, 6);
+    SC_Assert_CmdStatus(SC_GetAtsStatusEntryForCommand(AtsIndex, SC_COMMAND_IDX_C(0))->Status, SC_Status_EXECUTED);
+    SC_Assert_CmdStatus(SC_GetAtsStatusEntryForCommand(AtsIndex, SC_COMMAND_IDX_C(1))->Status, SC_Status_LOADED);
+    SC_Assert_CmdStatus(SC_GetAtsStatusEntryForCommand(AtsIndex, SC_COMMAND_IDX_C(2))->Status, SC_Status_LOADED);
+    SC_Assert_CmdStatus(SC_GetAtsStatusEntryForCommand(AtsIndex, SC_COMMAND_IDX_C(3))->Status, SC_Status_SKIPPED);
+    SC_Assert_CmdStatus(SC_GetAtsStatusEntryForCommand(AtsIndex, SC_COMMAND_IDX_C(4))->Status, SC_Status_LOADED);
+    SC_Assert_CmdStatus(SC_GetAtsStatusEntryForCommand(AtsIndex, SC_COMMAND_IDX_C(5))->Status, SC_Status_LOADED);
+
+    /* The ATS goes on from where it was, it is not started again */
+    UtAssert_STUB_COUNT(SC_ResumeAts, 1);
+    UtAssert_STUB_COUNT(SC_BeginAts, 0);
+
+    UtAssert_INT32_EQ(context_CFE_EVS_SendEvent[0].EventID, SC_ATS_ERR_SKP_DBG_EID);
+    UtAssert_INT32_EQ(context_CFE_EVS_SendEvent[0].EventType, CFE_EVS_EventType_DEBUG);
+    UtAssert_STUB_COUNT(CFE_EVS_SendEvent, 1);
 }
 
 void SC_ProcessAppend_Test_InvalidIndex(void)
@@ -1593,6 +1665,10 @@ void UtTest_Setup(void)
                SC_Test_TearDown,
                "SC_ProcessAppend_Test_IdMismatch");
     UtTest_Add(SC_ProcessAppend_Test_AtsNum, UT_SC_Loads_Test_Setup, SC_Test_TearDown, "SC_ProcessAppend_Test_AtsNum");
+    UtTest_Add(SC_ProcessAppend_Test_RunningAts,
+               UT_SC_Loads_Test_Setup,
+               SC_Test_TearDown,
+               "SC_ProcessAppend_Test_RunningAts");
     UtTest_Add(SC_ProcessAppend_Test_InvalidIndex,
                UT_SC_Loads_Test_Setup,
                SC_Test_TearDown,
