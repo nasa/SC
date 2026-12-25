@@ -116,6 +116,16 @@ void SC_KillAts(void)
 
 /*
  * ----------------------------------------------------
+ * Generated stub function for SC_ResumeAts()
+ * ----------------------------------------------------
+ */
+void SC_ResumeAts(void)
+{
+    UT_GenStub_Execute(SC_ResumeAts, Basic, NULL);
+}
+
+/*
+ * ----------------------------------------------------
  * Generated stub function for SC_ServiceSwitchPend()
  * ----------------------------------------------------
  */

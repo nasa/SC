@@ -223,7 +223,8 @@
   the contents of the Append Table to the specified ATS. When the #SC_APPEND_ATS_CC
   command is processed, the SC application will copy the contents of the Append
   Table to the specified ATS and rebuild the pending execution list with the new
-  commands.
+  commands. If the ATS is executing, its commands that are still waiting to be sent
+  are kept, and new commands whose time has already passed are marked as SKIPPED.
 
   <H2>ATP Precaution</H2>
 

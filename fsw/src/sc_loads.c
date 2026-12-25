@@ -668,6 +668,9 @@ void SC_ProcessAppend(SC_AtsIndex_t AtsIndex)
     CFE_MSG_Size_t                CommandBytes = 0;
     SC_EntryOffset_t              EntryIndex;
     int32                         i;
+    bool                          AtsIsExecuting;
+    uint16                        CmdsSkipped = 0;
+    SC_AbsTimeTag_t               EntryTime;
     SC_CommandIndex_t             CmdIndex;
     SC_AtsInfoTable_t            *AtsInfoPtr;
     SC_AtsCmdStatusEntry_t       *StatusEntryPtr;
@@ -682,6 +685,10 @@ void SC_ProcessAppend(SC_AtsIndex_t AtsIndex)
                           SC_IDX_AS_UINT(AtsIndex));
         return;
     }
+
+    /* are we about to append to an ats that is executing? */
+    AtsIsExecuting = (SC_OperData.AtsCtrlBlckAddr->AtpState == SC_Status_EXECUTING)
+                     && (SC_IDNUM_EQUAL(SC_OperData.AtsCtrlBlckAddr->CurrAtsNum, SC_AtsIndexToNum(AtsIndex)));
 
     /* save index of free area at end of ATS table data */
     AtsInfoPtr = SC_GetAtsInfoObject(AtsIndex);
@@ -717,6 +724,18 @@ void SC_ProcessAppend(SC_AtsIndex_t AtsIndex)
         CmdOffsetRec->Offset   = EntryIndex;
         StatusEntryPtr->Status = SC_Status_LOADED;
 
+        /*
+        ** an executing ats does not go back for a new entry with an old time,
+        **  unless it is running late and has not reached that time yet
+        */
+        EntryTime = SC_GetAtsEntryTime(&EntryPtr->Header);
+        if (AtsIsExecuting && SC_CompareAbsTime(SC_AppData.CurrentTime, EntryTime)
+            && SC_CompareAbsTime(SC_AppData.NextCmdTime[SC_Process_ATP], EntryTime))
+        {
+            StatusEntryPtr->Status = SC_Status_SKIPPED;
+            CmdsSkipped++;
+        }
+
         /* update entry index to point to the next entry */
         CFE_MSG_GetSize(CFE_MSG_PTR(EntryPtr->Msg), &CommandBytes);
         EntryIndex = SC_EntryOffsetAdvance(EntryIndex, CommandBytes + SC_ATS_HEADER_SIZE);
@@ -726,18 +745,24 @@ void SC_ProcessAppend(SC_AtsIndex_t AtsIndex)
     SC_BuildTimeIndexTable(AtsIndex);
 
     /* did we just append to an ats that was executing? */
-    if ((SC_OperData.AtsCtrlBlckAddr->AtpState == SC_Status_EXECUTING)
-        && (SC_IDNUM_EQUAL(SC_OperData.AtsCtrlBlckAddr->CurrAtsNum, SC_AtsIndexToNum(AtsIndex))))
+    if (AtsIsExecuting)
     {
-        /*
-        ** re-start the ats -- this will go thru the process of skipping
-        **  past due entries (all of the old entries that had already
-        **  been executed and all of the new entries with an old time)
-        */
-        if (SC_BeginAts(AtsIndex, 0))
+        if (CmdsSkipped > 0)
         {
-            SC_OperData.AtsCtrlBlckAddr->AtpState = SC_Status_EXECUTING;
+            CFE_EVS_SendEvent(SC_ATS_ERR_SKP_DBG_EID,
+                              CFE_EVS_EventType_DEBUG,
+                              "Append ATS %c: skipped %d past due commands",
+                              SC_IDX_AS_CHAR(AtsIndex),
+                              CmdsSkipped);
         }
+
+        /*
+        ** the time sorted list has changed, so find the place in it again.
+        **  the old entries keep their status: the ones that were sent are
+        **  not sent again, and the ones that are due but still waiting for
+        **  their turn are not lost
+        */
+        SC_ResumeAts();
     }
 
     /* notify cFE that we have modified the ats table */

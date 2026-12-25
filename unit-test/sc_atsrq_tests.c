@@ -397,6 +397,73 @@ void SC_BeginAts_Test_InvalidAtsIndex(void)
     UtAssert_STUB_COUNT(CFE_EVS_SendEvent, 1);
 }
 
+void SC_ResumeAts_Test_FirstWaiting(void)
+{
+    static const SC_Status_Enum_t STATUS[] = { SC_Status_EXECUTED,
+                                               SC_Status_SKIPPED,
+                                               SC_Status_LOADED,
+                                               SC_Status_LOADED };
+
+    SC_AtsIndex_t AtsIndex = SC_ATS_IDX_C(0);
+    uint32        NumCmds  = sizeof(STATUS) / sizeof(STATUS[0]);
+    uint32        i;
+
+    /* The first two commands are done, the other two are still waiting */
+    for (i = 0; i < NumCmds; i++)
+    {
+        SC_GetAtsCommandNumAtSeq(AtsIndex, SC_SEQUENCE_IDX_C(i))->CmdNum      = SC_COMMAND_NUM_C(i + 1);
+        SC_GetAtsStatusEntryForCommand(AtsIndex, SC_COMMAND_IDX_C(i))->Status = STATUS[i];
+    }
+
+    SC_GetAtsInfoObject(AtsIndex)->NumberOfCommands = NumCmds;
+    SC_OperData.AtsCtrlBlckAddr->AtpState           = SC_Status_EXECUTING;
+    SC_OperData.AtsCtrlBlckAddr->CurrAtsNum         = SC_AtsIndexToNum(AtsIndex);
+
+    /* Everything is past due, which is no reason to pass over a waiting command */
+    UT_SetDefaultReturnValue(UT_KEY(SC_CompareAbsTime), true);
+    UT_SetDeferredRetcode(UT_KEY(SC_GetAtsEntryTime), 1, 1000);
+
+    /* Execute the function being tested */
+    UtAssert_VOIDCALL(SC_ResumeAts());
+
+    /* Verify results */
+    SC_Assert_ID_VALUE(SC_OperData.AtsCtrlBlckAddr->CmdNumber, 3);
+    SC_Assert_IDX_VALUE(SC_OperData.AtsCtrlBlckAddr->TimeIndexPtr, 2);
+    SC_Assert_CmdStatus(SC_OperData.AtsCtrlBlckAddr->AtpState, SC_Status_EXECUTING);
+    UtAssert_UINT32_EQ(SC_AppData.NextCmdTime[SC_Process_ATP], 1000);
+
+    for (i = 0; i < NumCmds; i++)
+    {
+        SC_Assert_CmdStatus(SC_GetAtsStatusEntryForCommand(AtsIndex, SC_COMMAND_IDX_C(i))->Status, STATUS[i]);
+    }
+
+    UtAssert_STUB_COUNT(CFE_EVS_SendEvent, 0);
+}
+
+void SC_ResumeAts_Test_NoneWaiting(void)
+{
+    SC_AtsIndex_t AtsIndex = SC_ATS_IDX_C(0);
+
+    /* One command was skipped, and the other list entry is not valid */
+    SC_GetAtsCommandNumAtSeq(AtsIndex, SC_SEQUENCE_IDX_C(0))->CmdNum      = SC_COMMAND_NUM_C(1);
+    SC_GetAtsCommandNumAtSeq(AtsIndex, SC_SEQUENCE_IDX_C(1))->CmdNum      = SC_INVALID_CMD_NUMBER;
+    SC_GetAtsStatusEntryForCommand(AtsIndex, SC_COMMAND_IDX_C(0))->Status = SC_Status_SKIPPED;
+
+    SC_GetAtsInfoObject(AtsIndex)->NumberOfCommands = 2;
+    SC_OperData.AtsCtrlBlckAddr->AtpState           = SC_Status_EXECUTING;
+    SC_OperData.AtsCtrlBlckAddr->CurrAtsNum         = SC_AtsIndexToNum(AtsIndex);
+
+    /* Execute the function being tested */
+    UtAssert_VOIDCALL(SC_ResumeAts());
+
+    /* Verify results */
+    SC_Assert_CmdStatus(SC_OperData.AtsCtrlBlckAddr->AtpState, SC_Status_IDLE);
+    UtAssert_UINT32_EQ(SC_AppData.NextCmdTime[SC_Process_ATP], SC_MAX_TIME);
+
+    UtAssert_INT32_EQ(context_CFE_EVS_SendEvent[0].EventID, SC_ATS_SKP_ALL_ERR_EID);
+    UtAssert_STUB_COUNT(CFE_EVS_SendEvent, 1);
+}
+
 void SC_KillAts_Test(void)
 {
     SC_AtsIndex_t      AtsIndex = SC_ATS_IDX_C(0);
@@ -1174,6 +1241,8 @@ void UtTest_Setup(void)
                SC_Test_TearDown,
                "SC_BeginAts_Test_AllCommandsSkipped");
     UtTest_Add(SC_BeginAts_Test_InvalidAtsIndex, SC_Test_Setup, SC_Test_TearDown, "SC_BeginAts_Test_InvalidAtsIndex");
+    UtTest_Add(SC_ResumeAts_Test_FirstWaiting, SC_Test_Setup, SC_Test_TearDown, "SC_ResumeAts_Test_FirstWaiting");
+    UtTest_Add(SC_ResumeAts_Test_NoneWaiting, SC_Test_Setup, SC_Test_TearDown, "SC_ResumeAts_Test_NoneWaiting");
     UtTest_Add(SC_KillAts_Test, SC_Test_Setup, SC_Test_TearDown, "SC_KillAts_Test");
     UtTest_Add(SC_SwitchAtsCmd_Test_Nominal, SC_Test_Setup, SC_Test_TearDown, "SC_SwitchAtsCmd_Test_Nominal");
     UtTest_Add(SC_SwitchAtsCmd_Test_BadId, SC_Test_Setup, SC_Test_TearDown, "SC_SwitchAtsCmd_Test_BadId");
