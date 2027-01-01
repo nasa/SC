@@ -833,12 +833,16 @@ void SC_ProcessRtpCommand_Test_RtsStatus(void)
 
 void SC_SendHkPacket_Test(void)
 {
-    uint8              i;
-    SC_RtsIndex_t      RtsIndex = SC_RTS_IDX_C(SC_NUMBER_OF_RTS - 1);
-    SC_RtsInfoEntry_t *RtsInfoPtr;
-    SC_AtsInfoTable_t *AtsInfoPtr;
-    uint8              ExpectedRtsExecStatus[(SC_NUMBER_OF_RTS + 7) / 8];
-    uint8              ExpectedRtsDisabledStatus[(SC_NUMBER_OF_RTS + 7) / 8];
+    uint8                                                           i;
+    SC_RtsIndex_t                                                   RtsIndex = SC_RTS_IDX_C(SC_NUMBER_OF_RTS - 1);
+    SC_RtsInfoEntry_t                                              *RtsInfoPtr;
+    SC_AtsInfoTable_t                                              *AtsInfoPtr;
+    /*
+     * Use the same type as the HK packet fields.  In a non-EDS build these are packed
+     * uint8 bit maps, while the current EDS definition stores one entry per RTS.
+     */
+    __typeof__(SC_OperData.HkPacket.Payload.RtsExecutingStatusBits) ExpectedRtsExecStatus;
+    __typeof__(SC_OperData.HkPacket.Payload.RtsDisabledStatusBits)  ExpectedRtsDisabledStatus;
 
     memset(&ExpectedRtsExecStatus[0], 0u, sizeof(ExpectedRtsExecStatus));
     memset(&ExpectedRtsDisabledStatus[0], 0u, sizeof(ExpectedRtsDisabledStatus));
@@ -930,6 +934,20 @@ void SC_SendHkPacket_Test(void)
     UtAssert_True(SC_OperData.HkPacket.Payload.NextRtsWakeupCnt == 0,
                   "SC_OperData.HkPacket.Payload.NextRtsWakeupCnt == 0");
     UtAssert_BOOL_TRUE(SC_OperData.HkPacket.Payload.ContinueAtsOnFailureFlag);
+
+    /*
+     * Compare the full RTS status bit maps against the expected values built above.
+     * Both are derived from SC_NUMBER_OF_RTS, so this check is valid for any
+     * configured number of RTS sequences, not only the default.
+     */
+    UtAssert_MemCmp(SC_OperData.HkPacket.Payload.RtsExecutingStatusBits,
+                    ExpectedRtsExecStatus,
+                    sizeof(ExpectedRtsExecStatus),
+                    "RtsExecutingStatusBits");
+    UtAssert_MemCmp(SC_OperData.HkPacket.Payload.RtsDisabledStatusBits,
+                    ExpectedRtsDisabledStatus,
+                    sizeof(ExpectedRtsDisabledStatus),
+                    "RtsDisabledStatusBits");
 
     UtAssert_STUB_COUNT(CFE_EVS_SendEvent, 0);
 }
